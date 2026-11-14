@@ -139,7 +139,7 @@
 
 ; format html blocks
 (define (add-html-bookends line opening-tag closing-tag)
-  (let line-list ((string-split line))
+  (let ((line-list (string-split line)))
     (string-append opening-tag
                    (string-append (string-join (cdr line-list))
                                   closing-tag))))
