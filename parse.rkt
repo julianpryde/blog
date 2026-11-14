@@ -27,14 +27,12 @@
 
 ; descends into file lines stream and builds the html equivalent of each line
 (define (parse-lines post-name)
-  (with-input-from-file (get-post-path post-name)
-    (with-output-to-file html-location
-      (let ((lines (create-line-stream)))
-        ; block-end-check contains a procedure to allow the list item and formatted text cases to
-        ; check if their paragraph has ended before any logic executes on the next line.
-        (let loop ((lines lines) (state "none")) ; no-block-end-check args are ignored.
-          ; descend into lines list
-          (parse-single-line (car lines) state (lambda (new_state) loop lines new_state)))))))
+  (let ((lines (create-line-stream post-name)))
+    ; block-end-check contains a procedure to allow the list item and formatted text cases to
+    ; check if their paragraph has ended before any logic executes on the next line.
+    (let loop ((lines lines) (state "none")) ; no-block-end-check args are ignored.
+      ; descend into lines list
+      (parse-single-line (car lines) state (lambda (new_state) loop lines new_state)))))
 
 ;
 ; main parser logic
@@ -161,6 +159,12 @@
 ; file io
 ;
 
+(define (create-line-stream filename)
+  (string-split
+   (with-input-from-file (get-post-path filename)
+     (lambda () (port->string)))
+   "\n")) ; TODO: make this sensitive to system newline settings
+
 ; build path to the post file by appending the BLOG_CONTENT environment variable followed by the
 ; 'posts' subdirectory to the beginning and the '.gmi' extension to the end.
 (define (get-post-path post-name)
@@ -169,11 +173,6 @@
    (build-path "posts"
                (string-append post-name ".gmi"))))
 
-; return a stream of the lines in the file
-(define (create-line-stream)
-  (let loop ()
-    ; read-line has a side-effects but we can pretend
-    (let ((line (read-line)))
-      (cond            
-        ((eof-object? line) line)
-        (else (cons line (loop)))))))
+(define (write-html-line line)
+  (with-output-to-file html-location
+    (lambda (line) (writeln line
