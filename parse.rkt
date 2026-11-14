@@ -57,43 +57,43 @@
          (writeln (add-html-bookends normalized-line "<h2>" "</h2>"))
          (loop "none"))
         
-         ; heading 3
-         ((string-prefix? normalized-line heading-3-prefix)
-          (writeln (add-html-bookends normalized-line "<h3>" "</h3>"))
-          (loop "none"))
+        ; heading 3
+        ((string-prefix? normalized-line heading-3-prefix)
+         (writeln (add-html-bookends normalized-line "<h3>" "</h3>"))
+         (loop "none"))
 
-          ; list item
-          ((string-prefix? normalized-line list-item-prefix)
-           (cond
-             ; if beginning of a list: prepend list item with 
-             ((string=? state "none")
-              (writeln "<ul>")
-              (writeln (add-html-bookends normalized-line "<li>" "</li>"))
-              (loop "list"))
-             ; if in a list
-             ((string=? state "list")
-              (writeln (add-html-bookends normalized-line "<li>" "</li>"))
-              (loop "list"))
-             ; else throw an error
-             (else (raise-user-error (string append "invalid state: " state)))))
+        ; list item
+        ((string-prefix? normalized-line list-item-prefix)
+         (cond
+           ; if beginning of a list: prepend list item with 
+           ((string=? state "none")
+            (writeln "<ul>")
+            (writeln (add-html-bookends normalized-line "<li>" "</li>"))
+            (loop "list"))
+           ; if in a list
+           ((string=? state "list")
+            (writeln (add-html-bookends normalized-line "<li>" "</li>"))
+            (loop "list"))
+           ; else throw an error
+           (else (raise-user-error (string append "invalid state: " state)))))
 
-          ; block quote
-          ((string-prefix? normalized-line block-quote-prefix)
-           (writeln (add-html-bookends normalized-line
-                                       "<blockquote>"
-                                       "</blockquote>"))
-           (loop "none"))
+        ; block quote
+        ((string-prefix? normalized-line block-quote-prefix)
+         (writeln (add-html-bookends normalized-line
+                                     "<blockquote>"
+                                     "</blockquote>"))
+         (loop "none"))
 
-          ; link
-          ((string-prefix? normalized-line link-prefix)
-           (let ((line-list (string-split normalized-line)))
-                  (writeln
-                   (add-html-bookends
-                    (string-join (list (car line-list) (cddr line-list))
-                                 (string-append
-                                  (string-append "<a href=\""
-                                                 (cdar line-list))
-                                  ">")))))))))
+        ; link
+        ((string-prefix? normalized-line link-prefix)
+         (let ((line-list (string-split normalized-line)))
+           (writeln
+            (add-html-bookends
+             (string-join (list (car line-list) (cddr line-list))
+                          (string-append
+                           (string-append "<a href=\""
+                                          (cdar line-list))
+                           ">"))))))))))
 
 ;
 ; state checkers
