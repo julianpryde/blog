@@ -67,7 +67,7 @@
          (cond
            ; if beginning of a list: prepend list item with 
            ((string=? state "none")
-            (writeln "<ul>")
+            (write-html-line "<ul>")
             (writeln (add-html-bookends normalized-line "<li>" "</li>"))
             (loop "list"))
            ; if in a list
@@ -175,4 +175,4 @@
 
 (define (write-html-line line)
   (with-output-to-file html-location
-    (lambda (line) (writeln line
+    (lambda (line) (writeln line))))
