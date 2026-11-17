@@ -42,7 +42,7 @@
 ; state can be "preformatted", "list", or "none".  The program should throw an error any other state.
 (define (parse-single-line line state loop)
   ; may have to shim string-normalize-spaces if it doesn't work
-  (let ((normalized-line (string-normalize-spaces line))
+  (let* ((normalized-line (string-normalize-spaces line))
         ; #f if this is not the end of a block. </ul> or ... if this is the end of a block
         ; TODO change the ... to the actual formatted text html closer
         (block-end-check-return (block-end-check state normalized-line)))
