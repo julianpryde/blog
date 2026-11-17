@@ -176,6 +176,12 @@
    (build-path "posts"
                (string-append post-name ".gmi"))))
 
+(define (get-html-file-path post-name)
+  (build-path
+   html-location
+   (string-append post-name ".html")))
+
+; one level of indirection, however it will hold any logic that needs processing on all writes
 (define (write-html-line line filename)
-  (with-output-to-file (build-path html-location 
-                                   (lambda () (writeln line))))
+  (with-output-to-file filename
+    (lambda () (writeln line))))
