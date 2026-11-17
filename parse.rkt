@@ -27,12 +27,13 @@
 
 ; descends into file lines stream and builds the html equivalent of each line
 (define (parse-lines post-name)
-  (let ((lines (create-line-stream post-name)))
+  (let ((lines (create-line-stream post-name))
+        (html-file (get-html-file-path post-name)))
     ; block-end-check contains a procedure to allow the list item and formatted text cases to
     ; check if their paragraph has ended before any logic executes on the next line.
     (let loop ((lines lines) (state "none")) ; no-block-end-check args are ignored.
       ; descend into lines list
-      (parse-single-line (car lines) state (lambda (new_state) loop lines new_state)))))
+      (parse-single-line (car lines) state (lambda (new_state) loop lines new_state) html-file))))
 
 ;
 ; main parser logic
@@ -40,7 +41,7 @@
 
 ; call line editor based on line type
 ; state can be "preformatted", "list", or "none".  The program should throw an error any other state.
-(define (parse-single-line line state loop)
+(define (parse-single-line line state loop html-file)
   ; may have to shim string-normalize-spaces if it doesn't work
   (let* ((normalized-line (string-normalize-spaces line))
         ; #f if this is not the end of a block. </ul> or ... if this is the end of a block
@@ -49,17 +50,17 @@
     (cond
       ; heading 1
       ((string-prefix? normalized-line heading-1-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h1>" "</h1>"))
+       (write-html-line (add-html-bookends normalized-line "<h1>" "</h1>") html-file)
        (loop "none"))
         
       ; heading 2
       ((string-prefix? normalized-line heading-2-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h2>" "</h2>"))
+       (write-html-line (add-html-bookends normalized-line "<h2>" "</h2>") html-file)
        (loop "none"))
         
       ; heading 3
       ((string-prefix? normalized-line heading-3-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h3>" "</h3>"))
+       (write-html-line (add-html-bookends normalized-line "<h3>" "</h3>") html-file)
        (loop "none"))
 
       ; list item
@@ -67,12 +68,12 @@
        (cond
          ; if beginning of a list: prepend list item with <ul>
          ((string=? state "none")
-          (write-html-line "<ul>")
-          (write-html-line (add-html-bookends normalized-line "<li>" "</li>"))
+          (write-html-line "<ul>" html-file)
+          (write-html-line (add-html-bookends normalized-line "<li>" "</li>") html-file)
           (loop "list"))
          ; if in a list
          ((string=? state "list")
-          (write-html-line (add-html-bookends normalized-line "<li>" "</li>"))
+          (write-html-line (add-html-bookends normalized-line "<li>" "</li>") html-file)
           (loop "list"))
          ; else throw an error
          (else (raise-user-error (string append "invalid state: " state)))))
@@ -81,7 +82,8 @@
       ((string-prefix? normalized-line block-quote-prefix)
        (write-html-line (add-html-bookends normalized-line
                                            "<blockquote>"
-                                           "</blockquote>"))
+                                           "</blockquote>")
+                        html-file)
        (loop "none"))
 
       ; link
@@ -93,7 +95,8 @@
                         (string-append
                          (string-append "<a href=\""
                                         (cdar line-list))
-                         ">")))))))))
+                         ">")))
+          html-file))))))
 
 ;
 ; state checkers
