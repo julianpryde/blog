@@ -65,7 +65,7 @@
       ; list item
       ((string-prefix? normalized-line list-item-prefix)
        (cond
-         ; if beginning of a list: prepend list item with 
+         ; if beginning of a list: prepend list item with <ul>
          ((string=? state "none")
           (write-html-line "<ul>")
           (write-html-line (add-html-bookends normalized-line "<li>" "</li>"))
