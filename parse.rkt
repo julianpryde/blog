@@ -41,59 +41,59 @@
 ; call line editor based on line type
 ; state can be "preformatted", "list", or "none".  The program should throw an error any other state.
 (define (parse-single-line line state loop)
-  ; ; may have to shim string-normalize-spaces if it doesn't work
-  (let ((normalized-line (string-normalize-spaces line)))
-    ; #f if this is not the end of a block. </ul> or ... if this is the end of a block
-    ; TODO change the ... to the actual formatted text html closer
-    (let ((block-end-check-return (block-end-check state normalized-line)))
-      (cond
-        ; heading 1
-        ((string-prefix? normalized-line heading-1-prefix)
-         (writeln (add-html-bookends normalized-line "<h1>" "</h1>"))
-         (loop "none"))
+  ; may have to shim string-normalize-spaces if it doesn't work
+  (let ((normalized-line (string-normalize-spaces line))
+        ; #f if this is not the end of a block. </ul> or ... if this is the end of a block
+        ; TODO change the ... to the actual formatted text html closer
+        (block-end-check-return (block-end-check state normalized-line)))
+    (cond
+      ; heading 1
+      ((string-prefix? normalized-line heading-1-prefix)
+       (write-html-line (add-html-bookends normalized-line "<h1>" "</h1>"))
+       (loop "none"))
         
-        ; heading 2
-        ((string-prefix? normalized-line heading-2-prefix)
-         (writeln (add-html-bookends normalized-line "<h2>" "</h2>"))
-         (loop "none"))
+      ; heading 2
+      ((string-prefix? normalized-line heading-2-prefix)
+       (write-html-line (add-html-bookends normalized-line "<h2>" "</h2>"))
+       (loop "none"))
         
-        ; heading 3
-        ((string-prefix? normalized-line heading-3-prefix)
-         (writeln (add-html-bookends normalized-line "<h3>" "</h3>"))
-         (loop "none"))
+      ; heading 3
+      ((string-prefix? normalized-line heading-3-prefix)
+       (write-html-line (add-html-bookends normalized-line "<h3>" "</h3>"))
+       (loop "none"))
 
-        ; list item
-        ((string-prefix? normalized-line list-item-prefix)
-         (cond
-           ; if beginning of a list: prepend list item with 
-           ((string=? state "none")
-            (write-html-line "<ul>")
-            (writeln (add-html-bookends normalized-line "<li>" "</li>"))
-            (loop "list"))
-           ; if in a list
-           ((string=? state "list")
-            (writeln (add-html-bookends normalized-line "<li>" "</li>"))
-            (loop "list"))
-           ; else throw an error
-           (else (raise-user-error (string append "invalid state: " state)))))
+      ; list item
+      ((string-prefix? normalized-line list-item-prefix)
+       (cond
+         ; if beginning of a list: prepend list item with 
+         ((string=? state "none")
+          (write-html-line "<ul>")
+          (write-html-line (add-html-bookends normalized-line "<li>" "</li>"))
+          (loop "list"))
+         ; if in a list
+         ((string=? state "list")
+          (write-html-line (add-html-bookends normalized-line "<li>" "</li>"))
+          (loop "list"))
+         ; else throw an error
+         (else (raise-user-error (string append "invalid state: " state)))))
 
-        ; block quote
-        ((string-prefix? normalized-line block-quote-prefix)
-         (writeln (add-html-bookends normalized-line
-                                     "<blockquote>"
-                                     "</blockquote>"))
-         (loop "none"))
+      ; block quote
+      ((string-prefix? normalized-line block-quote-prefix)
+       (write-html-line (add-html-bookends normalized-line
+                                           "<blockquote>"
+                                           "</blockquote>"))
+       (loop "none"))
 
-        ; link
-        ((string-prefix? normalized-line link-prefix)
-         (let ((line-list (string-split normalized-line)))
-           (writeln
-            (add-html-bookends
-             (string-join (list (car line-list) (cddr line-list))
-                          (string-append
-                           (string-append "<a href=\""
-                                          (cdar line-list))
-                           ">"))))))))))
+      ; link
+      ((string-prefix? normalized-line link-prefix)
+       (let ((line-list (string-split normalized-line)))
+         (write-html-line
+          (add-html-bookends
+           (string-join (list (car line-list) (cddr line-list))
+                        (string-append
+                         (string-append "<a href=\""
+                                        (cdar line-list))
+                         ">")))))))))
 
 ;
 ; state checkers
@@ -173,6 +173,6 @@
    (build-path "posts"
                (string-append post-name ".gmi"))))
 
-(define (write-html-line line)
-  (with-output-to-file html-location
-    (lambda (line) (writeln line))))
+(define (write-html-line line filename)
+  (with-output-to-file (build-path html-location 
+                                   (lambda () (writeln line))))
