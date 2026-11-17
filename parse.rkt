@@ -7,9 +7,9 @@
 ; may be deprecated
 (define line-separator "LF")
   
-; contents of the $BLOG_CONTENT environment variable
+; locations of source files and html output files
 (define blog-content (getenv "BLOG_CONTENT"))
-(define html-location (string-append blog-content "/html"))
+(define html-location (build-path blog-content "html"))
 
 ; gemini prefixes
 ; each line's whitespaces are normalized to a single space, so any whitespaces will match
