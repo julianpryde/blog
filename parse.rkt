@@ -32,16 +32,15 @@
     ; block-end-check contains a procedure to allow the list item and formatted text cases to
     ; check if their paragraph has ended before any logic executes on the next line.
     (let loop ([lines lines]
-               [state "none"])
-      ) ; no-block-end-check args are ignored.
-    ; descend into lines list
-    (parse-single-line (car lines)
-                       state
-                       (lambda (new_state)
-                         loop
-                         lines
-                         new_state)
-                       html-file)))
+               [state "none"]) ; no-block-end-check args are ignored.
+      ; descend into lines list
+      (parse-single-line (car lines)
+                         state
+                         (lambda (new_state)
+                           loop
+                           lines
+                           new_state)
+                         html-file))))
 
 ;
 ; main parser logic
@@ -94,11 +93,13 @@
       ; link
       [(string-prefix? normalized-line link-prefix)
        (let ([line-list (string-split normalized-line)])
-         (write-html-line
-          (add-html-bookends (string-join (list (car line-list) (cddr line-list))
-                                          (string-append (string-append "<a href=\"" (cdar line-list))
-                                                         ">")))
-          html-file))]
+         (write-html-line (add-html-bookends
+                           (string-append
+                            "<a href=\"" (cdar line-list) "\">"
+                            (string-join (cddr line-list))
+                            "</a>"))
+                          html-file))
+       (loop "none")]
 
       ; preformatted text
       [(string-prefix? normalized-line preformatted-prefix)
