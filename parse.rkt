@@ -105,7 +105,14 @@
       [(string-prefix? normalized-line preformatted-prefix)
        (cond
          ; if beginning of preformatted text: prepend item with <pre><code>
-         [(and (string=? state "none")) (write-html-line "<pre><code>" html-file)])])))
+         [(and (string=? state "none")) (write-html-line "<pre><code>" html-file)])]
+      
+      [else
+       (begin
+         (write-html-line
+          (format-normal-text normalized-line)
+          html-file)
+         (loop "none"))])))
 
 ;
 ; state checkers
@@ -150,8 +157,8 @@
   (let ([line-list (string-split line)])
     (string-append opening-tag (string-append (string-join (cdr line-list)) closing-tag))))
 
-(define (build-link-opening-tag link-text)
-  (string-append "<a href=\"" link-text))
+; format normal text block
+(define (format-normal-text normalized-line) normalized-line)
 
 ; may be deprecated
 (define (linesep-mode line-separator)
