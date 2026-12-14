@@ -9,7 +9,10 @@
 
 ; locations of source files and html output files
 (define blog-content (getenv "BLOG_CONTENT"))
+(define gemtext-location (build-path blog-content "gemtext"))
 (define html-location (build-path blog-content "html"))
+(define html-extension ".html")
+(define gmi-extension ".gmi")
 
 ; gemini prefixes
 ; each line's whitespaces are normalized to a single space, so any whitespaces will match
@@ -28,7 +31,7 @@
 ; descends into file lines stream and builds the html equivalent of each line
 (define (parse-lines post-name)
   (let ([lines (create-line-stream post-name)]
-        [html-file (get-html-file-path post-name)])
+        [html-file (get-empty-html-file* post-name)])
     ; block-end-check contains a procedure to allow the list item and formatted text cases to
     ; check if their paragraph has ended before any logic executes on the next line.
     (let loop ([lines lines]
@@ -173,16 +176,28 @@
 ;
 
 (define (create-line-stream filename)
-  (string-split (with-input-from-file (get-post-path filename) (lambda () (port->string)))
-                "\n")) ; TODO: make this sensitive to system newline settings
+  (string-split
+   (with-input-from-file
+       (build-post-path gemtext-location filename gmi-extension)
+     (lambda () (port->string)))
+   "\n")) ; TODO: make this sensitive to system newline settings
 
-; build path to the post file by appending the BLOG_CONTENT environment variable followed by the
-; 'posts' subdirectory to the beginning and the '.gmi' extension to the end.
-(define (get-post-path post-name)
-  (build-path blog-content (build-path "posts" (string-append post-name ".gmi"))))
+(define (build-post-path base-path post-name file-extension)
+  (build-path base-path (string-append post-name file-extension)))
 
-(define (get-html-file-path post-name)
-  (build-path html-location (string-append post-name ".html")))
+(define (get-empty-html-file* post-name)
+  (let ([html-path (build-post-path html-location post-name html-extension)])
+    (cond [(file-exists? html-path)
+           (display (string-append (path->string html-path) " exists.  Replace it? (yes/no): "))
+           (let ([user-choice (read-line (current-input-port) 'any)])
+             (if (string=? user-choice "yes")
+                 (begin
+                   (delete-file html-path)
+                   (values html-path))
+                 (begin
+                   (display "exiting")
+                   (exit))))]
+           [(values html-path)])))
 
 ; one level of indirection, however it will hold any logic that needs processing on all writes
 (define (write-html-line line filename)
