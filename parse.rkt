@@ -96,12 +96,11 @@
       [(string-prefix? normalized-line link-prefix)
        (let ([line-list (string-split normalized-line)])
          (write-html-line (add-html-bookends
-                           (string-append
-                            "<a href=\"" (cdar line-list) "\">"
-                            (string-join (cddr line-list))
-                            "</a>"))
-                          html-file))
-       (loop "none")]
+                           (string-join (cddr line-list))
+                           (string-append "<a href=\"" (cadr line-list) "\">")
+                           "</a>")
+                          html-file)
+         (loop "none"))]
 
       ; preformatted text
       [(string-prefix? normalized-line preformatted-prefix)
