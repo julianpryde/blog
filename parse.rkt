@@ -41,9 +41,7 @@
       (parse-single-line (car lines)
                          state
                          (lambda (new_state)
-                           loop
-                           lines
-                           new_state)
+                           (loop (cdr lines) new_state html-file))
                          html-file))))
 
 ;
