@@ -35,7 +35,8 @@
     ; block-end-check contains a procedure to allow the list item and formatted text cases to
     ; check if their paragraph has ended before any logic executes on the next line.
     (let loop ([lines lines]
-               [state "none"]) ; no-block-end-check args are ignored.
+               [state "none"]
+               [html-file html-file])
       ; descend into lines list
       (parse-single-line (car lines)
                          state
