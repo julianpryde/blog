@@ -49,7 +49,7 @@
                              (lambda (new_state)
                                (loop (cdr lines) new_state html-file))
                              html-file)
-          (values #t)))))
+          (values 0)))))
 
 ;
 ; main parser logic
