@@ -59,7 +59,7 @@
   ; may have to shim string-normalize-spaces if it doesn't work
   (let ([normalized-line (string-normalize-spaces line)])
     (if (and (string=? state list)
-             (string-prefix? normalized-line list-item-prefix))
+             (not (string-prefix? normalized-line list-item-prefix)))
         (begin
           ; before anything, write a list closer if the end of a list
           (write-html-line* "</ul>" html-file) 
