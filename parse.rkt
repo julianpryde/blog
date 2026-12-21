@@ -70,9 +70,13 @@
   (cond
     ; if preformatted text, don't format
     [(string=? state preformatted)
-     (begin
-       (write-html-line* normalized-line html-file)
-       (loop preformatted))]
+     (cond
+       [(string-prefix? normalized-line preformatted-prefix)
+        (write-html-line* "</pre></code>" html-file) ; there should be nothing after the closing "```"
+        (loop none)]
+       [else
+        (write-html-line* normalized-line html-file)
+        (loop preformatted)])]
     
     ; heading 1
     [(string-prefix? normalized-line heading-1-prefix)
@@ -127,10 +131,6 @@
        [(string=? state none)
         (write-html-line* "<pre><code>" html-file)
         (loop preformatted)]
-       ; if end of preformatted text: write html block closers
-       [(string=? state preformatted)
-        (write-html-line* "</pre></code>" html-file)
-        (loop none)]
        ; else raise an error
        [else (raise-user-error
               (string append "invalid state upon preformatted block demarcation: " state))])]
