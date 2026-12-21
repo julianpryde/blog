@@ -43,11 +43,13 @@
                [state none]
                [html-file html-file])
       ; descend into lines list
-      (parse-single-line (car lines)
-                         state
-                         (lambda (new_state)
-                           (loop (cdr lines) new_state html-file))
-                         html-file))))
+      (if (pair? lines)
+          (parse-single-line (car lines)
+                             state
+                             (lambda (new_state)
+                               (loop (cdr lines) new_state html-file))
+                             html-file)
+          (values #t)))))
 
 ;
 ; main parser logic
