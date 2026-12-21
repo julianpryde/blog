@@ -24,6 +24,11 @@
 (define link-prefix "=> ")
 (define preformatted-prefix "```")
 
+;states
+(define preformatted "preformatted")
+(define list "list")
+(define none "none")
+
 ;
 ; main function
 ;
@@ -35,7 +40,7 @@
     ; block-end-check contains a procedure to allow the list item and formatted text cases to
     ; check if their paragraph has ended before any logic executes on the next line.
     (let loop ([lines lines]
-               [state "none"]
+               [state none]
                [html-file html-file])
       ; descend into lines list
       (parse-single-line (car lines)
@@ -52,106 +57,94 @@
 ; state can be "preformatted", "list", or "none".  The program should throw an error any other state.
 (define (parse-single-line line state loop html-file)
   ; may have to shim string-normalize-spaces if it doesn't work
-  (let* ([normalized-line (string-normalize-spaces line)]
-         ; #f if this is not the end of a block. </ul> or ... if this is the end of a block
-         ; TODO change the ... to the actual formatted text html closer
-         [block-end-check-return (block-end-check state normalized-line)])
-    (cond
-      ; heading 1
-      [(string-prefix? normalized-line heading-1-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h1>" "</h1>") html-file)
-       (loop "none")]
+  (let ([normalized-line (string-normalize-spaces line)])
+    (if (and (string=? state list)
+             (string-prefix? normalized-line list-item-prefix))
+        (begin
+          ; before anything, write a list closer if the end of a list
+          (write-html-line* "</ul>" html-file) 
+          (invoke-parse-tree* normalized-line state loop html-file))
+        (invoke-parse-tree* normalized-line state loop html-file))))
 
-      ; heading 2
-      [(string-prefix? normalized-line heading-2-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h2>" "</h2>") html-file)
-       (loop "none")]
-
-      ; heading 3
-      [(string-prefix? normalized-line heading-3-prefix)
-       (write-html-line (add-html-bookends normalized-line "<h3>" "</h3>") html-file)
-       (loop "none")]
-
-      ; list item
-      [(string-prefix? normalized-line list-item-prefix)
-       (cond
-         ; if beginning of a list: prepend list item with <ul>
-         [(string=? state "none")
-          (write-html-line "<ul>" html-file)
-          (write-html-line (add-html-bookends normalized-line "<li>" "</li>") html-file)
-          (loop "list")]
-         ; if in a list
-         [(string=? state "list")
-          (write-html-line (add-html-bookends normalized-line "<li>" "</li>") html-file)
-          (loop "list")]
-         ; else throw an error
-         [else (raise-user-error (string append "invalid state: " state))])]
-
-      ; block quote
-      [(string-prefix? normalized-line block-quote-prefix)
-       (write-html-line (add-html-bookends normalized-line "<blockquote>" "</blockquote>") html-file)
-       (loop "none")]
-
-      ; link
-      [(string-prefix? normalized-line link-prefix)
-       (let ([line-list (string-split normalized-line)])
-         (write-html-line (add-html-bookends
-                           (string-join (cddr line-list))
-                           (string-append "<a href=\"" (cadr line-list) "\">")
-                           "</a>")
-                          html-file)
-         (loop "none"))]
-
-      ; preformatted text
-      [(string-prefix? normalized-line preformatted-prefix)
-       (cond
-         ; if beginning of preformatted text: prepend item with <pre><code>
-         [(and (string=? state "none")) (write-html-line "<pre><code>" html-file)])]
-      
-      [else
-       (begin
-         (write-html-line
-          (format-normal-text normalized-line)
-          html-file)
-         (loop "none"))])))
-
-;
-; state checkers
-;
-
-(define (block-end-check state normalized-line)
+(define (invoke-parse-tree* normalized-line state loop html-file)
   (cond
-    [(string=? state "list") (check-if-list-end normalized-line)]
-    [(string=? state "preformatted") (check-if-preformatted-end normalized-line)]
-    [(string=? state "none") (no-block-end-check #f)]
-    [else (raise-user-error "invalid state")]))
+    ; if preformatted text, don't format
+    [(string=? state preformatted)
+     (begin
+       (write-html-line* normalized-line html-file)
+       (loop preformatted))]
+    
+    ; heading 1
+    [(string-prefix? normalized-line heading-1-prefix)
+     (write-html-line* (add-html-bookends normalized-line "<h1>" "</h1>") html-file)
+     (loop none)]
 
-; placeholder that returns #f if no check is required at the end of the line
-(define no-block-end-check (lambda (_) #f))
+    ; heading 2
+    [(string-prefix? normalized-line heading-2-prefix)
+     (write-html-line* (add-html-bookends normalized-line "<h2>" "</h2>") html-file)
+     (loop none)]
 
-; check if next line is another list element or if the list should be closed
-; if true, returns the required html list end symbol
-(define (check-if-list-end normalized-line)
-  (if (string-prefix? normalized-line list-item-prefix) "" "</ul>"))
+    ; heading 3
+    [(string-prefix? normalized-line heading-3-prefix)
+     (write-html-line* (add-html-bookends normalized-line "<h3>" "</h3>") html-file)
+     (loop none)]
 
-; check if the next line is the end of formatted text or if the parser should return to base state
-; if true, returns the html formatted text end symbol
-(define (check-if-preformatted-end normalized-line)
-  (if (string-prefix? normalized-line preformatted-prefix)
-      "</ul>" ; TODO change this to the actual html
-      ""))
+    ; list item
+    [(string-prefix? normalized-line list-item-prefix)
+     (cond
+       ; if beginning of a list: prepend list item with <ul>
+       [(string=? state none)
+        (write-html-line* "<ul>" html-file)
+        (write-html-line* (add-html-bookends normalized-line "<li>" "</li>") html-file)
+        (loop list)]
+       ; if in a list
+       [(string=? state list)
+        (write-html-line* (add-html-bookends normalized-line "<li>" "</li>") html-file)
+        (loop list)]
+       ; else throw an error
+       [else (raise-user-error (string append "invalid state: " state))])]
+
+    ; block quote
+    [(string-prefix? normalized-line block-quote-prefix)
+     (write-html-line*
+      (add-html-bookends normalized-line "<blockquote>" "</blockquote>") html-file)
+     (loop none)]
+
+    ; link
+    [(string-prefix? normalized-line link-prefix)
+     (let ([line-list (string-split normalized-line)])
+       (write-html-line* (add-html-bookends
+                         (string-join (cddr line-list))
+                         (string-append "<a href=\"" (cadr line-list) "\">")
+                         "</a>")
+                        html-file)
+       (loop none))]
+
+    ; preformatted text
+    [(string-prefix? normalized-line preformatted-prefix)
+     (cond
+       ; if beginning of preformatted text: write <pre><code> html block openers
+       [(string=? state none)
+        (write-html-line* "<pre><code>" html-file)
+        (loop preformatted)]
+       ; if end of preformatted text: write html block closers
+       [(string=? state preformatted)
+        (write-html-line* "</pre></code>" html-file)
+        (loop none)]
+       ; else raise an error
+       [else (raise-user-error
+              (string append "invalid state upon preformatted block demarcation: " state))])]
+      
+    [else
+     (begin
+       (write-html-line*
+        (format-normal-text normalized-line)
+        html-file)
+       (loop none))]))
 
 ;
 ; string operations helpers
 ;
-
-; test if paragraph delimeters are required for lists and formatted text blocks
-(define (add-para-delims line test-procedure state-flag opening closing)
-  (cond
-
-    ; apply test procedure and add paragraph delimiters as necessary to line.
-    ; adds html bookends to line before returning
-    [(string=? "beginning" (test-procedure state-flag line)) (string-append)]))
 
 ; format html blocks
 (define (add-html-bookends line opening-tag closing-tag)
@@ -195,8 +188,8 @@
                  (begin
                    (display "exiting")
                    (exit))))]
-           [(values html-path)])))
+          [(values html-path)])))
 
 ; one level of indirection, however it will hold any logic that needs processing on all writes
-(define (write-html-line line filename)
+(define (write-html-line* line filename)
   (with-output-to-file filename (lambda () (writeln line)) #:exists 'append))
