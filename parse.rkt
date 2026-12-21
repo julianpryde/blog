@@ -131,7 +131,12 @@
      (cond
        ; if beginning of preformatted text: write <pre><code> html block openers
        [(string=? state none)
-        (write-html-line* "<pre><code>" html-file)
+        (let ([language (string-trim normalized-line preformatted-prefix)])
+          (if (non-empty-string? language)
+              (write-html-line*
+               (string-append "<pre><code class=\"language-" language "\">")
+               html-file)
+              (write-html-line* "<pre><code>" html-file)))
         (loop preformatted)]
        ; else raise an error
        [else (raise-user-error
