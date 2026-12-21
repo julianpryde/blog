@@ -82,17 +82,23 @@
     
     ; heading 1
     [(string-prefix? normalized-line heading-1-prefix)
-     (write-html-line* (add-html-bookends normalized-line "<h1>" "</h1>") html-file)
+     (write-html-line* (format-normal-text
+                        (add-html-bookends normalized-line "<h1>" "</h1>"))
+                       html-file)
      (loop none)]
 
     ; heading 2
     [(string-prefix? normalized-line heading-2-prefix)
-     (write-html-line* (add-html-bookends normalized-line "<h2>" "</h2>") html-file)
+     (write-html-line* (format-normal-text
+                        (add-html-bookends normalized-line "<h2>" "</h2>"))
+                       html-file)
      (loop none)]
 
     ; heading 3
     [(string-prefix? normalized-line heading-3-prefix)
-     (write-html-line* (add-html-bookends normalized-line "<h3>" "</h3>") html-file)
+     (write-html-line* (format-normal-text
+                        (add-html-bookends normalized-line "<h3>" "</h3>"))
+                       html-file)
      (loop none)]
 
     ; list item
@@ -113,17 +119,20 @@
     ; block quote
     [(string-prefix? normalized-line block-quote-prefix)
      (write-html-line*
-      (add-html-bookends normalized-line "<blockquote>" "</blockquote>") html-file)
+      (format-normal-text
+       (add-html-bookends normalized-line "<blockquote>" "</blockquote>"))
+      html-file)
      (loop none)]
 
     ; link
     [(string-prefix? normalized-line link-prefix)
      (let ([line-list (string-split normalized-line)])
-       (write-html-line* (add-html-bookends
-                         (string-join (cddr line-list))
-                         (string-append "<a href=\"" (cadr line-list) "\">")
-                         "</a>")
-                        html-file)
+       (write-html-line* (format-normal-text
+                          (add-html-bookends
+                           (string-join (cddr line-list))
+                           (string-append "<a href=\"" (cadr line-list) "\">")
+                           "</a>"))
+                         html-file)
        (loop none))]
 
     ; preformatted text
@@ -159,7 +168,10 @@
     (string-append opening-tag (string-append (string-join (cdr line-list)) closing-tag))))
 
 ; format normal text block
-(define (format-normal-text normalized-line) normalized-line)
+(define (format-normal-text normalized-line)
+  (if (non-empty-string? normalized-line)
+      (string-append "<p>" normalized-line "</p>")
+      normalized-line))
 
 ; may be deprecated
 (define (linesep-mode line-separator)
@@ -199,4 +211,6 @@
 
 ; one level of indirection, however it will hold any logic that needs processing on all writes
 (define (write-html-line* line filename)
-  (with-output-to-file filename (lambda () (writeln line)) #:exists 'append))
+  (with-output-to-file filename
+    (lambda () (displayln line))
+    #:exists 'append))
