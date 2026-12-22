@@ -48,9 +48,10 @@ p, ul, blockquote, pre {
 
 a { color: var(--link); }
 
-/* Gemtext link lines: each on its own line with a "=>" marker. */
-p.link { margin: 0.25em 0; }
-p.link::before {
+/* Gemtext link lines: each on its own line with a "=>" marker.
+   Gemtext has no inline links, so any paragraph holding a link is a link line. */
+p:has(> a) { margin: 0.25em 0; }
+p:has(> a)::before {
   content: "\21D2\00A0";
   color: var(--muted);
 }

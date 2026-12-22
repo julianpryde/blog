@@ -2,25 +2,28 @@
 
 ## Goal
 
-Build a personal blog about secure software development. It is served identically over HTTPS and Gemini, is fully static, and is built and deployed by one script run from the local repo. Posts are published on my own domain first and syndicated elsewhere by link (POSSE).
+Build a personal blog about secure software development. It is served over HTTPS and Gemini, with some posts on Gemini only, is fully static, and is built and deployed by one script run from the local repo. Posts are published on my own domain first and syndicated elsewhere by link (POSSE).
 
 ## Constraints
 
 - **No dynamic pages.** HTTPS output is plain static HTML and CSS. No JavaScript is required to read the site.
-- **Feature parity.** Every page exists in both protocols with the same content and links. If gemtext can't express something, the HTML version doesn't get it either.
-- **Minimal build.** Use the Python 3 standard library only: no pip dependencies, no static site generator framework, no Node toolchain for the build. `wrangler` is used only for deployment.
+- **Feature parity.** Every HTTPS page also exists on Gemini with the same content and links. Gemini-only posts (`gmi-only-*.gmi`) have no HTTPS version. If gemtext can't express something, the HTML version doesn't get it either.
+- **Minimal build.** Use only Racket (`parse.rkt`, `syndicate.rkt`), Haskell (`build.hs`), and the libraries that ship with them: no third-party packages, no static site generator framework, no Node toolchain for the build. `wrangler` is used only for deployment.
 - **Low cost.** Target $0/month using the Cloudflare free plan and the GCP Always Free e2-micro.
 - **Secure by default.** This is a security blog, so the infrastructure should reflect that (details under Security Requirements).
 
 ## Architecture
 
 ```
-repo (gemtext source)
-   └── build.py ──┬── dist/html/   ── wrangler deploy ──► Cloudflare Workers static assets ──► https://example.com
-                  └── dist/gemini/ ── rsync over SSH ───► GCP e2-micro (us-west1) + Agate ──► gemini://gemini.example.com
+{source path}/gemtext/ (drafts, separate repo)
+   │  copied by hand when a post is finished
+   ▼
+{source path}/dist/ (finished gemtext)
+   ├── build.hs + parse.rkt ──► dist/ ── wrangler deploy ──► Cloudflare Workers static assets ──► https://example.com
+   └── rsync over SSH ──► GCP e2-micro (us-west1) + Agate ──► gemini://gemini.example.com
 ```
 
-- **Source of truth:** gemtext (`.gmi`) files in `content/`. Gemtext converts to HTML without loss; the reverse direction loses information.
+- **Source of truth:** gemtext (`.gmi`) files in the source repository, where `{source path}` is `$BLOG_CONTENT`. Drafts live in `{source path}/gemtext/`; only finished files copied to `{source path}/dist/` are built or published. `dist/` in this repo holds only generated HTML. Gemtext converts to HTML without loss; the reverse direction loses information.
 - **HTTPS:** Cloudflare Workers with static assets only. No Worker script, no `run_worker_first`.
 - **Gemini:** [Agate](https://github.com/mbrubeck/agate) on a GCP e2-micro in `us-west1`, standard persistent disk (30 GB or less), Standard network tier.
 - **DNS (Cloudflare):**
@@ -31,7 +34,7 @@ repo (gemtext source)
 ## Repository Layout
 
 ```
-content/
+dist/                      # generated HTML site, tracked in git
   index.html
   about.html
   posts/
@@ -43,16 +46,27 @@ static/
   style.css                # small, no web fonts, respects prefers-color-scheme
 parse.rkt
 build.hs
-deploy.sh                  # or a `deploy` subcommand of build.py
+deploy.sh                  # or a `deploy` subcommand of build.hs
 wrangler.jsonc
 infra/
   main.tf  variables.tf  outputs.tf
   cloud-init.yaml          # installs and configures Agate
-syndicate.hs               # POSSE step (phase 5)
+syndicate.rkt              # POSSE step (phase 5)
 README.md
 ```
 
-The source gemini is in a separate repository, identified to parse.rkt and build.hs through an environment variable.  This allows some posts to live entirely on the gemini side.
+The source gemini is in a separate repository, identified to parse.rkt and build.hs through the `$BLOG_CONTENT` environment variable.  This allows some posts to live entirely on the gemini side.
+
+```
+{source path}/
+  gemtext/                 # drafts; never read by the build or published
+  dist/                    # finished files, served over Gemini as-is
+    index.gmi              # homepage (hand-written; post list injected at build)
+    about.gmi
+    posts/
+      YYYY-MM-DD-slug.gmi
+      gmi-only-YYYY-MM-DD-slug.gmi
+```
 
 ## Content Conventions
 
@@ -60,29 +74,31 @@ The source gemini is in a separate repository, identified to parse.rkt and build
   - Line 1 is `# Title`.
   - Line 2 is an optional date line in the form `Published: YYYY-MM-DD`.
   - The date and slug come from the filename. Do not use YAML front matter.
+- **Gemini-only posts:** name the file `gmi-only-YYYY-MM-DD-slug.gmi`. The prefix is not part of the date or slug.
 - **Links:** write internal links as relative paths ending in `.gmi`. The HTML build rewrites them to `.html`, or to clean URLs if that proves simple.
 - **Images:** avoid them in v1. If one is needed, link to it (`=> image.png Alt text`) instead of embedding it inline. This keeps the two versions identical.
 
 ## build.hs Requirements
 
-1. Walk the source content and parse each `.gmi` file not marked to be excluded from the html site.
-2. Generate a post list.
-3. Inject the post list into index.gmi
-3. Call parse.rkt to convert unmarked files to HTML and place them in 
-5. Generate an Atom feed for each protocol (`content/atom.xml` and `{source path}/gemtext/atom.xml`) using absolute URLs for that protocol.
+1. Walk `{source path}/dist/` and sort the `.gmi` files into Gemini-only (`gmi-only-` prefix) and shared (everything else).
+2. Generate two post lists: one of all posts for Gemini, and one of shared posts only for HTTPS.
+3. Write the Gemini list into the `# Posts` section of `{source path}/dist/index.gmi`, replacing whatever is there so that repeated builds give the same result. Use the HTTPS list for the HTML index.
+4. Call parse.rkt to convert shared files to HTML and place them in `dist/`.
+5. Generate an Atom feed for each protocol (`dist/atom.xml` and `{source path}/dist/atom.xml`) using absolute URLs for that protocol. The HTTPS feed leaves out Gemini-only posts.
 6. Each HTML page includes:
    - `<link rel="canonical">` pointing at its own HTTPS URL
    - a visible link to the Gemini version
    - `<link rel="alternate" type="application/atom+xml">`
-7. Write `content/_headers` with the security headers listed below.
+7. Write `dist/_headers` with the security headers listed below.
 8. Make the build deterministic: sort all file walks, and avoid timestamps other than post dates.
 9. Support `--check`, which builds and validates without deploying. It must:
    - fail on broken internal links
    - fail on posts missing a title
    - fail on duplicate slugs
-10. Write unit tests for the gemtext-to-HTML converter using `unittest` from the standard library.
+   - fail if a shared page links to a Gemini-only post, or if `dist/` contains one
 
-## parse.rkt requirements
+## parse.rkt Requirements
+
    - text lines become `<p>`
    - `=>` links become `<p><a>` (rewrite internal `.gmi` links)
    - `#`, `##`, and `###` headings become `<h1>`–`<h3>`
@@ -90,16 +106,17 @@ The source gemini is in a separate repository, identified to parse.rkt and build
    - `>` quote lines become `<blockquote>`
    - preformatted blocks become `<pre>`, with the alt text as `aria-label`
    - all text is HTML-escaped
+   - unit tests cover the converter, using `rackunit`, which ships with Racket
 
 ## Deploy
 
 `deploy.sh` does the following, in order:
 
-1. Run `python3 build.py --check`, then `python3 build.py`.
+1. Run `build.hs --check`, then `build.hs`.
 2. Run `npx wrangler deploy` with an assets-only configuration in `wrangler.jsonc`:
-   - `assets.directory = "./content"`
+   - `assets.directory = "./dist"`
    - `not_found_handling = "404-page"`
-3. Run `rsync -az --delete {source path}/gemtext/ deploy@gemini.example.com:/srv/gemini/` using a dedicated SSH key that is restricted to rsync.
+3. Run `rsync -az --delete {source path}/dist/ deploy@gemini.example.com:/srv/gemini/` using a dedicated SSH key that is restricted to rsync.
 4. Exit non-zero on any failure, and do not partially deploy one protocol if the build failed.
 
 ## Infrastructure (Terraform + cloud-init)
@@ -149,10 +166,10 @@ The source gemini is in a separate repository, identified to parse.rkt and build
 
 ## POSSE (Phase 5)
 
-`syndicate.py` does the following:
+`syndicate.rkt` does the following:
 
 1. Detect posts that are newly published since the last recorded run, tracked in `syndication.json` in the repo.
-2. For each new post, post the title, a one-line summary, and the canonical HTTPS URL to configured targets. Start with Mastodon via its REST API, with the token taken from an environment variable.
+2. For each new post that has an HTTPS version, post the title, a one-line summary, and the canonical HTTPS URL to configured targets. Start with Mastodon via its REST API, with the token taken from an environment variable.
 3. Record the returned syndication URLs in `syndication.json`.
 4. On the next build, render those URLs on the post page as "Also posted on: …" links, in both protocols.
 
@@ -163,10 +180,10 @@ Rules:
 
 ## Phases and Acceptance Criteria
 
-1. **Build.** `build.hs` plus tests; `content/` output passes `--check`; HTML validates; every unmarked `.gmi` file has an HTML twin.
+1. **Build.** `build.hs` and `parse.rkt` plus tests; `dist/` output passes `--check`; HTML validates; every shared `.gmi` file has an HTML twin.
 2. **HTTPS deploy.** Site is live on a `workers.dev` URL, then on the custom domain. Headers are verified with `curl -I`.
 3. **Infrastructure.** Terraform applies cleanly. `gemini://gemini.example.com/` loads in a Gemini client (e.g. Lagrange or `amfora`). Port 22 is not reachable from other IPs.
-4. **One-command deploy.** `./deploy.sh` publishes both protocols, and a changed post appears in both.
+4. **One-command deploy.** `./deploy.sh` publishes both protocols, and a changed post appears in both (Gemini-only posts appear only on Gemini).
 5. **POSSE.** A test post syndicates to Mastodon once, and the backlink renders.
 
 ## Out of Scope for v1

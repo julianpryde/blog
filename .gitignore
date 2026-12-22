@@ -1,8 +1,5 @@
 archive/*
 
-# build output: dist/html is tracked, dist/gemtext is not
-dist/gemtext/
-
 # wrangler / node
 .wrangler/
 node_modules/

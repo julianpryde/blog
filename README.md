@@ -4,30 +4,32 @@ A static blog about secure software development, served at https://surfaced.run/
 
 ## Layout
 
-Content lives outside this repo so some of it can be published over Gemini only. Two environment variables point at the two directories:
+The gemtext source lives in a separate repo so some of it can be published over Gemini only. Two environment variables point at the two directories:
 
 | Variable | Directory |
 | --- | --- |
-| `$BLOG_CONTENT` | Gemtext source: `index.gmi`, `about.gmi`, `posts/YYYY-MM-DD-slug.gmi` |
-| `$BLOG_INFRA` | This repo: templates, static files, build output, deploy config, infrastructure |
+| `$BLOG_CONTENT` | Source repo. `gemtext/` holds drafts. `dist/` holds finished files and is what gets published: `index.gmi`, `about.gmi`, `posts/YYYY-MM-DD-slug.gmi` |
+| `$BLOG_INFRA` | This repo: build programs, templates, static files, generated HTML, deploy config, infrastructure |
 
 | Path in this repo | Purpose |
 | --- | --- |
-| `dist/html/` | Built HTTPS site. Tracked in git |
-| `dist/gemtext/` | Built Gemini capsule. Not tracked |
+| `dist/` | Generated HTTPS site, not source. Tracked in git |
+| `parse.rkt` | Converts a gemtext file to HTML |
 | `templates/page.html` | HTML shell. Placeholders: `{{title}}`, `{{body}}`, `{{canonical_https}}`, `{{canonical_gemini}}` |
-| `static/` | Copied into the output. `style.css` and `_headers` go to HTML only; `.well-known/` goes to both |
+| `static/` | Copied into `dist/` by the build |
 | `wrangler.jsonc`, `package.json` | Assets-only Worker for the HTTPS site, wrangler pinned |
 | `infra/` | Terraform for the GCP VM, firewall, static IP and Cloudflare DNS/zone settings; `cloud-init.yaml` sets up Agate |
 
-The build, deploy and syndication programs are not in this repo yet.
+`build.hs`, `deploy.sh` and `syndicate.rkt` are not written yet.
 
 ### Notes for the build
 
 - Posts: line 1 is `# Title`, optional line 2 is `Published: YYYY-MM-DD`. Date and slug come from the filename.
-- HTML link lines should be emitted as `<p class="link"><a href="…">…</a></p>`. The stylesheet draws the `⇒` marker so the page reads like a Gemini client.
-- `static/_headers` holds the security headers; copy it to `dist/html/_headers`.
-- Gemini-only content must be left out of `dist/html/` entirely, including the HTML index, the HTML Atom feed and any links from HTML pages. Since `dist/html/` is committed, check `git diff dist/html` before pushing so nothing Gemini-only ends up on GitHub.
+- Gemini-only posts are named `gmi-only-YYYY-MM-DD-slug.gmi`.
+- HTML link lines are `<p><a href="…">…</a></p>`. The stylesheet draws the `⇒` marker so the page reads like a Gemini client.
+- `static/_headers` holds the security headers; copy it to `dist/_headers`.
+- To publish a draft, copy it from `$BLOG_CONTENT/gemtext/` to `$BLOG_CONTENT/dist/`. The build reads only `dist/`, and everything in it goes out over Gemini. Files both sites need, such as `.well-known/security.txt`, must exist there too.
+- Gemini-only content must be left out of this repo's `dist/` entirely, including the HTML index, the HTML Atom feed and any links from HTML pages. Since `dist/` is committed, check `git diff dist` before pushing so nothing Gemini-only ends up on GitHub.
 
 ## First-time setup
 
@@ -84,7 +86,7 @@ gcloud compute ssh gemini --zone us-west1-b --tunnel-through-iap
 Deploys go to the `deploy` user, which can only run `rrsync -wo /srv/gemini`. Paths are relative to `/srv/gemini`:
 
 ```bash
-rsync -az --delete -e "ssh -o ProxyCommand='gcloud compute start-iap-tunnel gemini 22 --listen-on-stdin --zone us-west1-b'" dist/gemtext/ deploy@gemini.surfaced.run:/
+rsync -az --delete -e "ssh -o ProxyCommand='gcloud compute start-iap-tunnel gemini 22 --listen-on-stdin --zone us-west1-b'" "$BLOG_CONTENT/dist/" deploy@gemini.surfaced.run:/
 ```
 
 To SSH directly instead, add your IP to `ssh_source_ranges` in `infra/terraform.tfvars` and re-apply.
