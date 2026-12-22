@@ -32,23 +32,27 @@ repo (gemtext source)
 
 ```
 content/
-  index.gmi                # homepage (hand-written; post list injected at build)
-  about.gmi
+  index.html
+  about.html
   posts/
-    YYYY-MM-DD-slug.gmi
+    YYYY-MM-DD-slug.html
+    ...
 templates/
   page.html                # single HTML shell with {{title}}, {{body}}, {{canonical_gemini}}
 static/
   style.css                # small, no web fonts, respects prefers-color-scheme
-build.py
+parse.rkt
+build.hs
 deploy.sh                  # or a `deploy` subcommand of build.py
 wrangler.jsonc
 infra/
   main.tf  variables.tf  outputs.tf
   cloud-init.yaml          # installs and configures Agate
-syndicate.py               # POSSE step (phase 5)
+syndicate.hs               # POSSE step (phase 5)
 README.md
 ```
+
+The source gemini is in a separate repository, identified to parse.rkt and build.hs through an environment variable.  This allows some posts to live entirely on the gemini side.
 
 ## Content Conventions
 
@@ -59,25 +63,18 @@ README.md
 - **Links:** write internal links as relative paths ending in `.gmi`. The HTML build rewrites them to `.html`, or to clean URLs if that proves simple.
 - **Images:** avoid them in v1. If one is needed, link to it (`=> image.png Alt text`) instead of embedding it inline. This keeps the two versions identical.
 
-## build.py Requirements
+## build.hs Requirements
 
-1. Walk `content/` and parse each `.gmi` file.
-2. Copy gemtext unchanged into `dist/gemini/`, except the index, which gets the generated post list injected.
-3. Convert each file to HTML using a small hand-written gemtext parser that covers the full spec:
-   - text lines become `<p>`
-   - `=>` links become `<p><a>` (rewrite internal `.gmi` links)
-   - `#`, `##`, and `###` headings become `<h1>`–`<h3>`
-   - `*` list items become consecutive `<ul><li>` elements
-   - `>` quote lines become `<blockquote>`
-   - preformatted blocks become `<pre>`, with the alt text as `aria-label`
-   - all text is HTML-escaped
-4. Generate the post index for both outputs.
-5. Generate an Atom feed for each protocol (`dist/html/atom.xml` and `dist/gemini/atom.xml`) using absolute URLs for that protocol.
+1. Walk the source content and parse each `.gmi` file not marked to be excluded from the html site.
+2. Generate a post list.
+3. Inject the post list into index.gmi
+3. Call parse.rkt to convert unmarked files to HTML and place them in 
+5. Generate an Atom feed for each protocol (`content/atom.xml` and `{source path}/gemtext/atom.xml`) using absolute URLs for that protocol.
 6. Each HTML page includes:
    - `<link rel="canonical">` pointing at its own HTTPS URL
    - a visible link to the Gemini version
    - `<link rel="alternate" type="application/atom+xml">`
-7. Write `dist/html/_headers` with the security headers listed below.
+7. Write `content/_headers` with the security headers listed below.
 8. Make the build deterministic: sort all file walks, and avoid timestamps other than post dates.
 9. Support `--check`, which builds and validates without deploying. It must:
    - fail on broken internal links
@@ -85,15 +82,24 @@ README.md
    - fail on duplicate slugs
 10. Write unit tests for the gemtext-to-HTML converter using `unittest` from the standard library.
 
+## parse.rkt requirements
+   - text lines become `<p>`
+   - `=>` links become `<p><a>` (rewrite internal `.gmi` links)
+   - `#`, `##`, and `###` headings become `<h1>`–`<h3>`
+   - `*` list items become consecutive `<ul><li>` elements
+   - `>` quote lines become `<blockquote>`
+   - preformatted blocks become `<pre>`, with the alt text as `aria-label`
+   - all text is HTML-escaped
+
 ## Deploy
 
 `deploy.sh` does the following, in order:
 
 1. Run `python3 build.py --check`, then `python3 build.py`.
 2. Run `npx wrangler deploy` with an assets-only configuration in `wrangler.jsonc`:
-   - `assets.directory = "./dist/html"`
+   - `assets.directory = "./content"`
    - `not_found_handling = "404-page"`
-3. Run `rsync -az --delete dist/gemini/ deploy@gemini.example.com:/srv/gemini/` using a dedicated SSH key that is restricted to rsync.
+3. Run `rsync -az --delete {source path}/gemtext/ deploy@gemini.example.com:/srv/gemini/` using a dedicated SSH key that is restricted to rsync.
 4. Exit non-zero on any failure, and do not partially deploy one protocol if the build failed.
 
 ## Infrastructure (Terraform + cloud-init)
@@ -157,7 +163,7 @@ Rules:
 
 ## Phases and Acceptance Criteria
 
-1. **Build.** `build.py` plus tests; `dist/` output passes `--check`; HTML validates; every `.gmi` file has an HTML twin.
+1. **Build.** `build.hs` plus tests; `content/` output passes `--check`; HTML validates; every unmarked `.gmi` file has an HTML twin.
 2. **HTTPS deploy.** Site is live on a `workers.dev` URL, then on the custom domain. Headers are verified with `curl -I`.
 3. **Infrastructure.** Terraform applies cleanly. `gemini://gemini.example.com/` loads in a Gemini client (e.g. Lagrange or `amfora`). Port 22 is not reachable from other IPs.
 4. **One-command deploy.** `./deploy.sh` publishes both protocols, and a changed post appears in both.
