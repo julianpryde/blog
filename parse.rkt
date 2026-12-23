@@ -10,7 +10,8 @@
 ; locations of source files and html output files
 (define blog-content (getenv "BLOG_CONTENT"))
 (define gemtext-location (build-path blog-content "gemtext"))
-(define html-location (build-path blog-content "html"))
+(define dist (getenv "BLOG_DIST_PATH"))
+(define html-location (build-path dist "html"))
 (define html-extension ".html")
 (define gmi-extension ".gmi")
 
