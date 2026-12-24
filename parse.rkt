@@ -83,22 +83,19 @@
     
     ; heading 1
     [(string-prefix? normalized-line heading-1-prefix)
-     (write-html-line* (format-normal-text
-                        (add-html-bookends normalized-line "<h1>" "</h1>"))
+     (write-html-line* (add-html-bookends normalized-line "<h1>" "</h1>")
                        html-file)
      (loop none)]
 
     ; heading 2
     [(string-prefix? normalized-line heading-2-prefix)
-     (write-html-line* (format-normal-text
-                        (add-html-bookends normalized-line "<h2>" "</h2>"))
+     (write-html-line* (add-html-bookends normalized-line "<h2>" "</h2>")
                        html-file)
      (loop none)]
 
     ; heading 3
     [(string-prefix? normalized-line heading-3-prefix)
-     (write-html-line* (format-normal-text
-                        (add-html-bookends normalized-line "<h3>" "</h3>"))
+     (write-html-line* (add-html-bookends normalized-line "<h3>" "</h3>")
                        html-file)
      (loop none)]
 
