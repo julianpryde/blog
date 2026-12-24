@@ -130,7 +130,7 @@
      (let ([line-list (string-split normalized-line)])
        (write-html-line* (format-normal-text
                           (add-html-bookends
-                           (string-join (cddr line-list))
+                           (string-join (cdr line-list))
                            (string-append "<a href=\"" (cadr line-list) "\">")
                            "</a>"))
                          html-file)
