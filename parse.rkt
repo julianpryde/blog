@@ -196,15 +196,9 @@
 (define (get-empty-html-file* post-name)
   (let ([html-path (build-post-path html-location post-name html-extension)])
     (cond [(file-exists? html-path)
-           (display (string-append (path->string html-path) " exists.  Replace it? (yes/no): "))
-           (let ([user-choice (read-line (current-input-port) 'any)])
-             (if (string=? user-choice "yes")
-                 (begin
-                   (delete-file html-path)
-                   (values html-path))
-                 (begin
-                   (display "exiting")
-                   (exit))))]
+           (begin
+             (delete-file html-path)
+             (values html-path))]
           [(values html-path)])))
 
 ; one level of indirection, however it will hold any logic that needs processing on all writes
